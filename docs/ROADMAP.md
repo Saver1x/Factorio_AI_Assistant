@@ -24,10 +24,10 @@
 - [~] Детерминированный калькулятор баланса, узких мест и ошибок (включая маяки и Space Age эффекты) — `ProductionCalculator` (скорость, модули, маяки с `profile`/`distribution_effectivity`, `base_effect`, `allow_productivity`) и `ErrorDetector` готовы; нет потребления энергии машин, качества, узких мест по лентам
 
 ## Фаза 3: Гибридный ИИ-роутер (Local GPU + Cloud APIs)
-- [ ] Единый интерфейс `AIProvider` с поддержкой Tool Calling
-- [ ] Провайдер **Ollama (Local GPU)** с мониторингом 8 GB VRAM (`nvidia-smi` / NVML)
-- [ ] Провайдеры **Anthropic (Claude)**, **Google (Gemini)**, **OpenAI (ChatGPT)**
-- [ ] Инструменты (Tools) для ИИ: запрос куска карты, проверка электрики, расчёт рецептов, поиск ошибок
+- [x] Единый интерфейс `AIProvider` с поддержкой Tool Calling (`backend/ai/`, `AIRouter`: local_only / cloud_only / hybrid)
+- [x] Провайдер **Ollama (Local GPU)** с мониторингом 8 GB VRAM (`nvidia-smi`; NVML не используется) — проверен на моке HTTP; `nvidia-smi` проверен на реальной RTX 4060; живой Ollama не запускался
+- [x] Провайдеры **Anthropic (Claude)**, **Google (Gemini)**, **OpenAI (ChatGPT)** — формат запросов/ответов проверен на `httpx.MockTransport`, к живым API не обращались
+- [x] Инструменты (Tools) для ИИ: `get_world_summary`, `detect_errors`, `find_entities_near`, `calculate_production`; не сделаны инструменты электрики по топологии и логистики (нет самих графов)
 
 ## Фаза 4: Проактивный ассистент и Автопостройщик (Builder)
 - [ ] Проактивный цикл мониторинга (обнаружение ошибок без спама, с кулдаунами)

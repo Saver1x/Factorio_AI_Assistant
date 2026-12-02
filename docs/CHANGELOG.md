@@ -29,6 +29,11 @@
 - `backend/analysis/detector.py`: `ErrorDetector` (`NO_POWER`, `LOW_POWER`, `POWER_DEFICIT`, `NO_RECIPE`, `RECIPE_MISMATCH`, `UNKNOWN_RECIPE`, `OUTPUT_BLOCKED`, `ALERT`).
 - Модели `NetworkState`, `AlertState` в `backend/bridge/events.py`; тесты `tests/test_world.py`, `tests/test_analysis.py`.
 
+- `httpx` в `requirements.txt`.
+- `backend/hardware/vram.py`: `VramMonitor` (nvidia-smi → `VramInfo`, безопасный fallback) и `can_load_local_model(required_vram_mb, reserve_mb=1500)`.
+- `backend/ai/` (Фаза 3): модели диалога, `AIProvider`, провайдеры `OllamaProvider` / `AnthropicProvider` / `GeminiProvider` / `OpenAIProvider` на httpx, `AIRouter` (режимы local_only / cloud_only / hybrid, учёт VRAM, автовыгрузка локальной модели при критичной VRAM, переключение на облако при ошибке, `chat_with_tools`), `ToolRegistry` и `build_world_tools` (`get_world_summary`, `detect_errors`, `find_entities_near`, `calculate_production`), `providers_from_env`.
+- Тесты `tests/test_vram.py`, `tests/test_ai_router.py` (`httpx.MockTransport`), `tests/test_ai_tools.py`.
+
 ### Changed
 - `removed[]` в `snapshot_delta` теперь содержит только реально уничтоженные сущности; сущности, вышедшие из радиуса скана, не удаляются (иначе мир «забывал» завод при уходе игрока).
 - Движущиеся сущности (персонажи, транспорт, роботы) больше не попадают в снапшоты.

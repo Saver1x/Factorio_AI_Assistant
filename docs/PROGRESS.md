@@ -2,40 +2,38 @@
 
 > **Правило для Claude Code:** Обновляй этот файл после каждой завершённой задачи перед коммитом.
 
-**Текущая фаза:** Фаза 2 — World Model и детерминированный анализ: ядро готово (на синтетических данных). Фаза 1 написана, но ждёт живой проверки в Factorio 2.0.  
+**Текущая фаза:** Фаза 3 — Гибридный ИИ-роутер: ядро готово и проверено на моках. Фазы 1–2 написаны, но ждут живой проверки в Factorio 2.0.  
 **Последнее обновление:** 2026-12-02  
-**Статус тестов:** `pytest` — 102 passed, 0 failed (`test_bridge`, `test_mod`, `test_rcon`, `test_factorio_data`, `test_world`, `test_analysis`).  
-**Проверка Lua:** `control.lua` v0.3.0 компилируется; чат, `/ai`, `remote.execute`, экспорт прототипов и новый скан (сущности, конвейеры, цели манипуляторов, сети, алерты, `removed`) проверены мок-окружением Factorio API (вне репозитория). В живой Factorio 2.0 мод **не запускался** (игры нет на машине); RCON-клиент — только на моке сокета.
+**Статус тестов:** `pytest` — 184 passed, 0 failed (`test_bridge`, `test_mod`, `test_rcon`, `test_factorio_data`, `test_world`, `test_analysis`, `test_vram`, `test_ai_router`, `test_ai_tools`).  
+**Что проверено вживую:** `VramMonitor` на реальном `nvidia-smi` (RTX 4060: 8188 МБ всего, ~5900 свободно). **Не проверялось вживую:** мод в Factorio, RCON, Ollama, Anthropic/Gemini/OpenAI (ключей и запущенного Ollama нет) — всё это покрыто только моками.
 
 ## Выполнено
-- [x] Каталог, Git, `.gitignore`, документация, `origin`, `.venv` + `requirements.txt`
-- [x] Мод: `/ai`, `@ai`, `remote.add_interface("factorio_ai")`, запись только на хосте, экспорт прототипов (`/ai-export`, `on_init`, `on_configuration_changed`)
-- [x] Python-мост: `JournalReader`, RCON-клиент `rcon.py`, `backend/factorio_data/`
-- [x] **Задача №3, мод v0.3.0** — расширенный снапшот:
-  - манипуляторы: `pickup`/`drop` + `pickup_target`/`drop_target` (unit_number); конвейеры/подземные/разделители: `direction`, `belt_type`, приоритеты;
-  - `networks[]` (generation, consumption, satisfaction) и `alerts[]` (полный список игрока) в каждой строке снапшота; строка пишется и при изменении только сетей/алертов;
-  - `removed` теперь только для реально уничтоженных (`game.get_entity_by_unit_number`); вышедшие из радиуса не удаляются из мира; движущиеся сущности не экспортируются;
-  - `status` приводится к имени через `defines.entity_status`
-- [x] `backend/world/` (`models.py`, `world_model.py`): `WorldModel` — накат дельт, сущности по ключу и `unit_number`, сеточный индекс (`near`, `in_box`, `at`), `network_summary`, `alert_summary`, `summary`
-- [x] `backend/analysis/production.py`: `ProductionCalculator` (скорость, модули, маяки `profile` × `distribution_effectivity`, `base_effect`, `allow_productivity`, `maximum_productivity`, `allowed_effects`), `balance()` с дефицитами/избытками
-- [x] `backend/analysis/detector.py`: `ErrorDetector` — `NO_POWER`, `LOW_POWER`, `POWER_DEFICIT`, `NO_RECIPE`, `RECIPE_MISMATCH`, `UNKNOWN_RECIPE`, `OUTPUT_BLOCKED`, `ALERT`
-- [x] Тесты `tests/test_world.py` (индекс сверен с полным перебором), `tests/test_analysis.py` (ожидания посчитаны вручную)
+- [x] Каталог, Git, `.gitignore`, документация, `origin`, `.venv` + `requirements.txt` (теперь и `httpx`)
+- [x] Фаза 1: мод v0.3.0 (`/ai`, `@ai`, remote-интерфейс, экспорт прототипов, снапшоты), `JournalReader`, RCON-клиент, `backend/factorio_data/`
+- [x] Фаза 2: `WorldModel`, `ProductionCalculator`, `ErrorDetector`
+- [x] **Задача №4 — Фаза 3:**
+  - `backend/hardware/vram.py`: `VramMonitor.query()` и `can_load_local_model(required_vram_mb, reserve_mb=1500)`; без GPU/`nvidia-smi` — `available=False`, локальная модель не грузится
+  - `backend/ai/models.py`, `base.py`: `Message`, `ToolDefinition`, `ToolCall`, `AIResponse`, `RoutingMode`, `AIProvider`, иерархия ошибок
+  - `backend/ai/providers.py`: `OllamaProvider` (tool calling, `keep_alive`, `unload()` через `keep_alive=0`, `is_loaded()` по `/api/ps`), `AnthropicProvider`, `GeminiProvider`, `OpenAIProvider`; ключ не попадает в `repr`, URL и сообщения об ошибках; `providers_from_env()`
+  - `backend/ai/router.py`: `AIRouter` (local_only / cloud_only / hybrid), решение по VRAM, автовыгрузка при критичной VRAM, failover локальная → облако и между облаками, `last_trace`, `chat_with_tools()`
+  - `backend/ai/tools.py`: `ToolRegistry` (валидация аргументов, ошибки как JSON для модели, обрезка результатов) и инструменты `get_world_summary`, `detect_errors`, `find_entities_near`, `calculate_production`
+  - Тесты: `test_vram.py` (мок `nvidia-smi`, граничные значения резерва), `test_ai_router.py` (`httpx.MockTransport` для всех четырёх провайдеров + роутер), `test_ai_tools.py`
 
 ## Частично / не сделано
-- [ ] **Живая проверка в Factorio 2.0** (всё, что связано с модом и RCON). Особенно неподтверждённые имена API: `electric_network_statistics`/`get_flow_count` (единицы и смысл `generation`/`consumption`), `player.get_alerts` (структура ответа, `target`), `splitter_input_priority`, `belt_to_ground_type`, `pickup_target`/`drop_target`, `game.get_entity_by_unit_number`; названия статусов и типов алертов в `ErrorDetector` взяты из документации
-- [ ] Фикстура прототипов синтетическая — заменить реальным дампом
-- [ ] **Допущения расчёта**, которые надо сверить с игрой: `base_effect.productivity` применяется независимо от `allow_productivity`; для N маяков больше длины `profile` берётся последний элемент; профиль считается по общему числу маяков в зоне; потолок продуктивности по умолчанию 3.0
-- [ ] В расчёте нет потребления энергии машин (его нет в экспорте), качества, жидкостей/топлива
-- [ ] Граф логистики (трассировка лент до цели манипулятора), топология опор ЛЭП, узкие места по лентам, заторы
-- [ ] Детектор не знает про «не туда повёрнутый манипулятор» и нехватку руды
-- [ ] `NO_RECIPE` проверяет только `assembling-machine`; `LOW_POWER`/`POWER_DEFICIT` зависят от точности `satisfaction` из мода
-- [ ] Тест Multiplayer (`is_host()` = игрок 1), производительность скана на больших базах, ротация журналов, склейка многопакетных RCON-ответов
+- [ ] **Живые проверки**: Factorio 2.0 (мод, RCON), Ollama (`/api/chat`, `/api/ps`, выгрузка), три облачных API. Форматы запросов/ответов написаны по документации и проверены только на моках; имена моделей по умолчанию (`claude-sonnet-5-5`, `gemini-2.5-flash`, `gpt-4o-mini`) не сверялись с живыми API — задаются аргументом или переменными окружения
+- [ ] `required_vram_mb` локальной модели задаётся вручную (`OllamaProvider(required_vram_mb=...)`, `OLLAMA_VRAM_MB` или `AIRouter(local_vram_mb=...)`); автоматического определения размера модели нет. Без значения проверяется только резерв
+- [ ] NVML не используется (только `nvidia-smi`); при нескольких GPU берётся индекс 0
+- [ ] Провайдеры без стриминга и без повторных попыток (failover делает роутер); нет учёта стоимости/лимитов токенов
+- [ ] Хранение API-ключей (keyring / зашифрованный конфиг) — только чтение из окружения; профиль роутинга пока не хранится в настройках
+- [ ] Нет серверного API (FastAPI) и связки «запрос из чата → роутер → ответ в игру через RCON»; проактивный цикл — Фаза 4
+- [ ] Из Фаз 1–2 остаётся всё, что записано ранее: живая проверка мода, допущения расчёта (`base_effect`, `profile`), граф логистики и ЛЭП, тест мультиплеера, ротация журналов
 
 ## Следующий шаг
-1. Живой прогон в одиночной игре: реальный дамп прототипов, проверка статистики сетей и алертов, сверка допущений расчёта.
-2. Фаза 3: роутер ИИ — детерминированные результаты (`Finding`, `MachineResult`) отдаются модели как факты.
-3. Граф логистики и топология ЛЭП поверх `WorldModel`.
+1. Живой прогон: Ollama + одна облачная модель, проверка VRAM-решений при запущенной Factorio.
+2. Сборка конвейера «запрос `/ai` из `requests.jsonl` → `AIRouter.chat_with_tools` → `RconClient.reply`» (Фаза 4 / приложение).
+3. Живая проверка мода и RCON в Factorio 2.0, замена синтетической фикстуры реальным дампом прототипов.
 
 ## Решения и ограничения
-- Протокол моста и описание Python-модулей — `docs/ARCHITECTURE.md`, раздел 3.
+- Провайдеры синхронные (httpx.Client): вызываются из потока, тесты без `pytest-asyncio`.
+- Протокол моста и Python-модули — `docs/ARCHITECTURE.md`, раздел 3.
 - `pytest.ini` задаёт `pythonpath = .`.
