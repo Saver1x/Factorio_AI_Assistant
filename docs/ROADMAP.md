@@ -4,16 +4,17 @@
 - [x] Создание структуры проекта в `C:\Users\I_Saver1x_I\SPECIAL_PROJECTS\Factorio_AI_Assistant`
 - [x] Инициализация Git-репозитория и `.gitignore`
 - [x] Написание `CLAUDE.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `SETUP.md`
-- [ ] Настройка Python `.venv` и базовых зависимостей (`pytest`, `pydantic`, `fastapi`, `uvicorn`)
-- [ ] Подключение удалённого репозитория GitHub (`origin`) и первый push
+- [x] Настройка Python `.venv` и базовых зависимостей (`pytest`, `pydantic`, `fastapi`, `uvicorn`, `watchdog`)
+- [x] Подключение удалённого репозитория GitHub (`origin`) и первый push (Задача №1)
 
 ## Фаза 1: Factorio 2.0 Mod & Мост (Bridge)
-- [ ] Каркас мода `mod/factorio_ai_assistant` (`info.json`, `control.lua`) под Factorio 2.0 / Space Age
-- [ ] Перехват команды `/ai` в чате игры + вывод ответов без создания фейкового игрока
+- [x] Каркас мода `mod/factorio_ai_assistant` (`info.json`, `control.lua`) под Factorio 2.0 / Space Age
+- [x] Перехват команды `/ai` в чате игры + вывод ответов без создания фейкового игрока (код готов; живой тест — см. PROGRESS)
 - [ ] Экспорт прототипов Factorio 2.0 (`recipes`, `entities`, `modules`, `beacons`, `allow_productivity`, `base_effects`)
-- [ ] Инкрементальный экспорт карты (здания, конвейеры, манипуляторы, электросети, алерты) в `script-output/factorio_ai/`
-- [ ] RCON-мост для входящих команд (ответы в чат + `remote.call` для действий на карте)
-- [ ] Тест режима Multiplayer (проверка работы только на хосте)
+- [~] Инкрементальный экспорт карты (здания, конвейеры, манипуляторы, электросети, алерты) в `script-output/factorio_ai/` — сущности, рецепты, статус, сети, манипуляторы готовы; алерты и конвейеры — нет
+- [~] RCON-мост для входящих команд (ответы в чат + `remote.call` для действий на карте) — `reply`/`execute` готовы; действия на карте (призраки, снос) — Фаза 4
+- [ ] Тест режима Multiplayer (проверка работы только на хосте) — код готов, в игре не проверен
+- [x] Python-мост `backend/bridge/` (чтение JSON-событий из `script-output/factorio_ai/`) и `tests/test_bridge.py`
 
 ## Фаза 2: Цифровой двойник завода (World Model) и математика
 - [ ] Загрузчик и валидатор датасета прототипов Factorio 2.0

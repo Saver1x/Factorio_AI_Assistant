@@ -1,0 +1,11 @@
+{
+  "name": "factorio_ai_assistant",
+  "version": "0.1.0",
+  "title": "Factorio AI Assistant",
+  "author": "Saver1x",
+  "factorio_version": "2.0",
+  "dependencies": [
+    "base >= 2.0.0"
+  ],
+  "description": "Мост между игровым чатом и внешним ИИ-ассистентом: /ai и @ai в чате, дельта-снапшоты вокруг игрока в script-output/factorio_ai/, приём ответов по RCON через remote-интерфейс factorio_ai."
+}
