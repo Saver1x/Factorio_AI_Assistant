@@ -23,5 +23,16 @@
 - `backend/factorio_data/` (`models.py`, `loader.py`): Pydantic-модели `PrototypeData` и `load_prototypes()`; пустые Lua-таблицы (`[]`) читаются как `{}`; `PrototypesError`.
 - Тесты `tests/test_rcon.py` (мок сокета-сервера), `tests/test_factorio_data.py`, фикстура `tests/fixtures/prototypes_factorio_2_0.json` (синтетическая).
 
+- Мод v0.3.0 (Фаза 2): в снапшот добавлены цели манипуляторов (`pickup_target`/`drop_target`), данные конвейеров, подземных и разделителей (`belt_type`, приоритеты), статистика электросетей (`networks[]`: generation, consumption, satisfaction) и алерты игрока (`alerts[]`).
+- `backend/world/`: `WorldModel` — цифровой двойник завода (накат дельт, поиск по ключу/`unit_number`, сеточный индекс `near`/`in_box`/`at`, сводки по сетям и алертам).
+- `backend/analysis/production.py`: детерминированный `ProductionCalculator` (скорость, модули, маяки с `profile`/`distribution_effectivity`, `effect_receiver.base_effect`, `allow_productivity`, баланс предметов).
+- `backend/analysis/detector.py`: `ErrorDetector` (`NO_POWER`, `LOW_POWER`, `POWER_DEFICIT`, `NO_RECIPE`, `RECIPE_MISMATCH`, `UNKNOWN_RECIPE`, `OUTPUT_BLOCKED`, `ALERT`).
+- Модели `NetworkState`, `AlertState` в `backend/bridge/events.py`; тесты `tests/test_world.py`, `tests/test_analysis.py`.
+
+### Changed
+- `removed[]` в `snapshot_delta` теперь содержит только реально уничтоженные сущности; сущности, вышедшие из радиуса скана, не удаляются (иначе мир «забывал» завод при уходе игрока).
+- Движущиеся сущности (персонажи, транспорт, роботы) больше не попадают в снапшоты.
+- `status` сущности экспортируется именем (`no_power`, …) независимо от того, число это или строка.
+
 ### Notes
 - Мод проверен без игры: компиляция `control.lua` и мок-харнесс Factorio API (вне репозитория). Живой запуск в Factorio 2.0 ещё не выполнен; RCON-клиент проверен только на моке сокета.

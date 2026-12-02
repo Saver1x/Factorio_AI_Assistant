@@ -36,6 +36,38 @@ class EntityState(BaseModel):
     status: str | int | None = None
     pickup: Position | None = None
     drop: Position | None = None
+    # Манипуляторы: unit_number того, что берут / куда кладут.
+    pickup_target: int | None = None
+    drop_target: int | None = None
+    # Конвейеры: "input"/"output" у подземных, приоритеты разделителей.
+    belt_type: str | None = None
+    input_priority: str | None = None
+    output_priority: str | None = None
+
+
+class NetworkState(BaseModel):
+    """Статистика электросети за последние 5 с (единицы — как отдаёт LuaFlowStatistics)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: int
+    generation: float = 0.0
+    consumption: float = 0.0
+    satisfaction: float | None = None
+
+
+class AlertState(BaseModel):
+    """Алерт игрока (нет хранилища, сущность уничтожена и т. д.)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    type: str
+    surface: int | None = None
+    x: float | None = None
+    y: float | None = None
+    entity: str | None = None
+    unit: int | None = None
+    tick: int | None = None
 
 
 class ChatRequest(BaseModel):
@@ -63,6 +95,9 @@ class SnapshotDelta(BaseModel):
     radius: float
     upserts: list[EntityState] = Field(default_factory=list)
     removed: list[str] = Field(default_factory=list)
+    # None — поле отсутствует (старый мод): состояние в мире не трогаем. [] — «пусто сейчас».
+    networks: list[NetworkState] | None = None
+    alerts: list[AlertState] | None = None
 
 
 BridgeEvent = Annotated[Union[ChatRequest, SnapshotDelta], Field(discriminator="kind")]

@@ -34,6 +34,12 @@ def test_control_lua_has_required_hooks():
         "supply_area_distance",
         "distribution_effectivity",
         "profile",
+        "pickup_target",  # манипуляторы: цели
+        "belt_to_ground_type",  # конвейеры
+        "splitter_input_priority",  # разделители
+        "electric_network_statistics",  # статистика электросетей
+        "get_alerts",  # алерты
+        "still_exists",  # removed только для уничтоженных
     ]
     for needle in required:
         assert needle in lua, f"в control.lua нет: {needle}"

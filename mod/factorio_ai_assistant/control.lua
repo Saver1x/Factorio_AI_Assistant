@@ -11,7 +11,7 @@
 --
 -- Мультиплеер: все записи в файлы и сканирование выполняются только на хосте (см. is_host).
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 local OUT_DIR = "factorio_ai/"
 local PROTOTYPES_FILE = OUT_DIR .. "prototypes.json"
 local REQUESTS_FILE = OUT_DIR .. "requests.jsonl"
@@ -20,6 +20,32 @@ local CHAT_PREFIX = "@ai "
 local SCAN_INTERVAL_TICKS = 300 -- 5 секунд
 local SCAN_RADIUS = 64
 local MAX_TEXT_LENGTH = 2000
+local MAX_ALERTS = 100
+local STATUS_NAMES = {}
+for status_name, status_value in pairs(defines.entity_status) do
+  STATUS_NAMES[status_value] = status_name
+end
+local BELT_TYPES = {
+  ["transport-belt"] = true,
+  ["underground-belt"] = true,
+  ["splitter"] = true,
+  ["lane-splitter"] = true,
+  ["loader"] = true,
+  ["loader-1x1"] = true,
+  ["linked-belt"] = true,
+}
+-- Движущиеся сущности каждый скан меняли бы позицию и засоряли дельты.
+local MOVING_TYPES = {
+  ["character"] = true,
+  ["car"] = true,
+  ["spider-vehicle"] = true,
+  ["locomotive"] = true,
+  ["cargo-wagon"] = true,
+  ["fluid-wagon"] = true,
+  ["artillery-wagon"] = true,
+  ["construction-robot"] = true,
+  ["logistic-robot"] = true,
+}
 
 -- Хост в мультиплеере — игрок с индексом 1 (тот, кто поднял сервер). В одиночной игре всегда true.
 -- Экспорт и запись в файлы выполняются только на хосте: GPU и API-ключи расходуются только там.
@@ -116,7 +142,11 @@ local function describe_entity(entity)
       return recipe and recipe.name or nil
     end),
     network = safe(function() return entity.electric_network_id end),
-    status = safe(function() return entity.status end),
+    -- Имя статуса ("no_power", "full_output", ...) независимо от того, строка это или число в 2.0.
+    status = safe(function()
+      local status = entity.status
+      return STATUS_NAMES[status] or status
+    end),
   }
   if entity.type == "inserter" then
     local pickup = safe(function() return entity.pickup_position end)
@@ -127,6 +157,20 @@ local function describe_entity(entity)
     if drop then
       record.drop = { x = drop.x, y = drop.y }
     end
+    -- Что именно берёт/куда кладёт (unit_number цели) — основа графа логистики.
+    record.pickup_target = safe(function()
+      local target = entity.pickup_target
+      return target and target.unit_number or nil
+    end)
+    record.drop_target = safe(function()
+      local target = entity.drop_target
+      return target and target.unit_number or nil
+    end)
+  elseif BELT_TYPES[entity.type] then
+    -- Конвейеры, подземные, разделители, загрузчики: направление уже в record.direction.
+    record.belt_type = safe(function() return entity.belt_to_ground_type end) -- "input" / "output"
+    record.input_priority = safe(function() return entity.splitter_input_priority end)
+    record.output_priority = safe(function() return entity.splitter_output_priority end)
   end
   return record
 end
@@ -139,6 +183,84 @@ local function entity_key(entity)
   return string.format("%s@%d:%g,%g", entity.name, entity.surface.index, entity.position.x, entity.position.y)
 end
 
+-- Сущность ещё существует, но не попала в скан (вышла из радиуса)? Тогда это не «удалено».
+local function still_exists(key, player)
+  local unit = tonumber(key:match("^u(%d+)$"))
+  if unit then
+    local entity = safe(function() return game.get_entity_by_unit_number(unit) end)
+    return entity ~= nil and entity.valid
+  end
+  local x, y = key:match(":(-?[%d%.]+),(-?[%d%.]+)$")
+  if x then
+    local dx, dy = tonumber(x) - player.position.x, tonumber(y) - player.position.y
+    return dx * dx + dy * dy > SCAN_RADIUS * SCAN_RADIUS
+  end
+  return false
+end
+
+-- Сумма потока по именам из input_counts (выработка) или output_counts (потребление) за 5 секунд.
+local function sum_flow(stats, counts_key, category)
+  local total = 0
+  local names = safe(function() return stats[counts_key] end) or {}
+  for name in pairs(names) do
+    total = total + (safe(function()
+      return stats.get_flow_count({
+        name = name,
+        category = category,
+        precision_index = defines.flow_precision_index.five_seconds,
+        count = false,
+      })
+    end) or 0)
+  end
+  return total
+end
+
+-- Статистика электросетей: generation (input), consumption (output), satisfaction = min(1, gen/cons).
+local function collect_networks(network_entities)
+  local out = {}
+  for id, entity in pairs(network_entities) do
+    local stats = safe(function() return entity.electric_network_statistics end)
+    if stats then
+      local generation = sum_flow(stats, "input_counts", "input")
+      local consumption = sum_flow(stats, "output_counts", "output")
+      local satisfaction = 1
+      if consumption > 0 then
+        satisfaction = math.min(1, generation / consumption)
+      end
+      out[#out + 1] = { id = id, generation = generation, consumption = consumption, satisfaction = satisfaction }
+    end
+  end
+  table.sort(out, function(a, b) return a.id < b.id end)
+  return out
+end
+
+-- Текущие алерты игрока (полный список, не дельта), не более MAX_ALERTS.
+local function collect_alerts(player)
+  local out = {}
+  local by_surface = safe(function() return player.get_alerts({}) end) or {}
+  for surface_index, by_type in pairs(by_surface) do
+    for alert_type, list in pairs(by_type) do
+      for _, alert in pairs(list) do
+        if #out >= MAX_ALERTS then
+          return out
+        end
+        local target = safe(function() return alert.target end)
+        local position = alert.position or (target and safe(function() return target.position end))
+        out[#out + 1] = {
+          type = tostring(alert_type),
+          surface = surface_index,
+          x = position and position.x or nil,
+          y = position and position.y or nil,
+          entity = target and safe(function() return target.name end) or nil,
+          unit = target and safe(function() return target.unit_number end) or nil,
+          tick = alert.tick,
+        }
+      end
+    end
+  end
+  return out
+end
+
 -- Дельта относительно прошлого скана этого игрока: что добавилось/изменилось и что пропало.
 local function scan_player(player)
   local surface = player.surface
@@ -148,11 +270,13 @@ local function scan_player(player)
     force = player.force,
   })
 
+  storage.meta = storage.meta or {}
   local previous = storage.seen[player.index] or {}
   local current = {}
   local upserts = {}
+  local network_entities = {} -- id электросети → любая сущность этой сети (для статистики)
   for _, entity in pairs(found) do
-    if entity.valid then
+    if entity.valid and not MOVING_TYPES[entity.type] then
       local key = entity_key(entity)
       local record = describe_entity(entity)
       local signature = helpers.table_to_json(record)
@@ -161,18 +285,29 @@ local function scan_player(player)
         record.key = key
         upserts[#upserts + 1] = record
       end
+      if record.network and not network_entities[record.network] then
+        network_entities[record.network] = entity
+      end
     end
   end
 
+  -- removed — только реально уничтоженные; вышедшие из радиуса просто забываем (при возвращении
+  -- они снова попадут в upserts), иначе приложение теряло бы знание о заводе, когда игрок отходит.
   local removed = {}
   for key in pairs(previous) do
-    if current[key] == nil then
+    if current[key] == nil and not still_exists(key, player) then
       removed[#removed + 1] = key
     end
   end
 
+  local networks = collect_networks(network_entities)
+  local alerts = collect_alerts(player)
+  local meta_signature = helpers.table_to_json({ networks, alerts })
+  local meta = storage.meta[player.index]
+
   storage.seen[player.index] = current
-  if #upserts > 0 or #removed > 0 then
+  storage.meta[player.index] = meta_signature
+  if #upserts > 0 or #removed > 0 or meta ~= meta_signature then
     append_line(SNAPSHOTS_FILE, {
       kind = "snapshot_delta",
       tick = game.tick,
@@ -182,6 +317,8 @@ local function scan_player(player)
       radius = SCAN_RADIUS,
       upserts = upserts,
       removed = removed,
+      networks = networks,
+      alerts = alerts,
     })
   end
 end
@@ -199,6 +336,9 @@ end)
 
 script.on_event(defines.events.on_player_left_game, function(event)
   storage.seen[event.player_index] = nil
+  if storage.meta then
+    storage.meta[event.player_index] = nil
+  end
 end)
 
 -- ---------------------------------------------------------------------------
@@ -358,6 +498,7 @@ end)
 local function setup()
   storage.seq = storage.seq or 0
   storage.seen = storage.seen or {}
+  storage.meta = storage.meta or {}
   export_prototypes()
   log("factorio_ai_assistant " .. VERSION .. " запущено")
 end

@@ -95,8 +95,13 @@ flowchart LR
 | `requests.jsonl` | `request` | `id` (int, растёт), `tick`, `player` (имя или `""` для консоли), `text` (≤ 2000 символов) |
 | `snapshots.jsonl` | `snapshot_delta` | `tick`, `player`, `surface`, `center {x,y}`, `radius`, `upserts[]`, `removed[]` |
 
-`upserts[]` — сущности: `key` (`u<unit_number>` или `имя@поверхность:x,y`), `unit`, `name`, `type`, `surface`, `x`, `y`, `direction`, `recipe`, `network` (id электросети), `status`, и для манипуляторов `pickup`/`drop` (`{x,y}`).
-`removed[]` — ключи сущностей, которые были в прошлом скане этого игрока и пропали.
+`upserts[]` — сущности: `key` (`u<unit_number>` или `имя@поверхность:x,y`), `unit`, `name`, `type`, `surface`, `x`, `y`, `direction`, `recipe`, `network` (id электросети), `status` (имя: `no_power`, `low_power`, `full_output`, … — число переводится в имя через `defines.entity_status`).
+Манипуляторы: `pickup`/`drop` (`{x,y}`) и `pickup_target`/`drop_target` (unit_number того, что берут/куда кладут).
+Конвейеры, подземные, разделители, загрузчики: `direction`, `belt_type` (`input`/`output` у подземных), `input_priority`/`output_priority` у разделителей.
+`removed[]` — ключи **реально уничтоженных** сущностей. Сущность, просто вышедшая из радиуса скана, не попадает в `removed` (мод проверяет `game.get_entity_by_unit_number`), иначе приложение теряло бы знание о заводе при уходе игрока. Движущиеся сущности (персонажи, транспорт, роботы) не экспортируются.
+`networks[]` — статистика электросетей за 5 с: `id`, `generation`, `consumption`, `satisfaction` (= min(1, generation/consumption), 1 без нагрузки). Единицы — как отдаёт `LuaFlowStatistics.get_flow_count`.
+`alerts[]` — **полный** текущий список алертов игрока (до 100): `type`, `surface`, `x`, `y`, `entity`, `unit`, `tick`.
+Строка снапшота пишется, если изменились сущности, или изменились сети/алерты; поля `networks`/`alerts` присутствуют всегда (пустой `[]` = «пусто сейчас»), у строк старого мода их нет (`None`) — тогда состояние в мире не трогается.
 
 Для каждого игрока в снапшоте хранится своё состояние: дельта считается относительно его прошлого скана.
 
@@ -124,5 +129,10 @@ flowchart LR
 - Битый JSON и неизвестный/неполный `kind` пропускаются, счётчик `skipped`.
 - Файл короче смещения → чтение с начала.
 
-### 3.4. Мультиплеер
+### 3.4. Цифровой двойник и анализ (Фаза 2, Python)
+- `backend/world/` — `WorldModel`: накат `SnapshotDelta` (`apply`, `apply_all`), сущности по ключу и `unit_number`, сеточный индекс (ячейка 8×8 по поверхностям): `near(x, y, r)`, `in_box`, `at`; `network_summary()` (сущности/обесточенные/с низкой мощностью по сетям + статистика), `alert_summary()`, `summary()`. Алерты хранятся по игрокам и заменяются целиком.
+- `backend/analysis/production.py` — `ProductionCalculator(PrototypeData)`: `machine(MachineSetup)` и `balance([...])`. Правила: эффекты = `effect_receiver.base_effect` + модули + маяки; маяк: `count × distribution_effectivity × profile[N] ×` эффекты модулей (N — общее число маяков в зоне, для N > длины `profile` берётся последний элемент); эффекты вне `allowed_effects` машины от маяков отбрасываются; множитель скорости ≥ 0.2; продуктивность ≥ 0, бонус модулей/маяков действует только при `allow_productivity`, потолок `maximum_productivity` (по умолчанию 3.0); продукты × (1 + продуктивность) × probability, ингредиенты — без бонуса. Допущение: `base_effect.productivity` применяется всегда. Не учитываются: качество, потребление энергии машин (его нет в экспорте).
+- `backend/analysis/detector.py` — `ErrorDetector(world, data=None)`: `NO_POWER`, `LOW_POWER`, `POWER_DEFICIT`, `NO_RECIPE`, `RECIPE_MISMATCH`/`UNKNOWN_RECIPE` (только с `PrototypeData`), `OUTPUT_BLOCKED`, `ALERT`. Статистика сетей старше `stale_ticks` (3600) игнорируется.
+
+### 3.5. Мультиплеер
 Запись в файлы и сканирование выполняются только на хосте (`is_host()` в `control.lua`: игрок с индексом 1). Проверка в живой MP — в `docs/PROGRESS.md`.
