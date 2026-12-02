@@ -11,8 +11,9 @@
 --
 -- Мультиплеер: все записи в файлы и сканирование выполняются только на хосте (см. is_host).
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 local OUT_DIR = "factorio_ai/"
+local PROTOTYPES_FILE = OUT_DIR .. "prototypes.json"
 local REQUESTS_FILE = OUT_DIR .. "requests.jsonl"
 local SNAPSHOTS_FILE = OUT_DIR .. "snapshots.jsonl"
 local CHAT_PREFIX = "@ai "
@@ -200,9 +201,164 @@ script.on_event(defines.events.on_player_left_game, function(event)
   storage.seen[event.player_index] = nil
 end)
 
+-- ---------------------------------------------------------------------------
+-- Экспорт прототипов (реальные данные игры, не эвристики) → factorio_ai/prototypes.json.
+-- Поля, которых нет у части прототипов, читаются через safe(): отсутствие поля даёт nil, а не ошибку.
+-- Пустые Lua-таблицы table_to_json пишет как [] — загрузчик в Python это учитывает.
+-- ---------------------------------------------------------------------------
+
+local function export_box(box)
+  if not box then
+    return nil
+  end
+  local left_top = box.left_top or box[1]
+  local right_bottom = box.right_bottom or box[2]
+  if not left_top or not right_bottom then
+    return nil
+  end
+  return {
+    left_top = { x = left_top.x or left_top[1], y = left_top.y or left_top[2] },
+    right_bottom = { x = right_bottom.x or right_bottom[1], y = right_bottom.y or right_bottom[2] },
+  }
+end
+
+local function export_effects(effects)
+  if not effects then
+    return nil
+  end
+  return {
+    speed = effects.speed or 0,
+    consumption = effects.consumption or 0,
+    productivity = effects.productivity or 0,
+    pollution = effects.pollution or 0,
+    quality = effects.quality or 0,
+  }
+end
+
+local function export_stacks(list)
+  local out = {}
+  for _, item in pairs(list or {}) do
+    out[#out + 1] = {
+      type = item.type,
+      name = item.name,
+      amount = item.amount or item.amount_max,
+      probability = item.probability,
+    }
+  end
+  return out
+end
+
+local function export_set(set)
+  local out = {}
+  for name, enabled in pairs(set or {}) do
+    if enabled then
+      out[#out + 1] = name
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+local function export_recipes()
+  local out = {}
+  for name, recipe in pairs(prototypes.recipe) do
+    out[name] = {
+      name = name,
+      category = safe(function() return recipe.category end),
+      energy = safe(function() return recipe.energy end),
+      allow_productivity = safe(function() return recipe.allow_productivity end) or false,
+      maximum_productivity = safe(function() return recipe.maximum_productivity end),
+      ingredients = export_stacks(safe(function() return recipe.ingredients end)),
+      products = export_stacks(safe(function() return recipe.products end)),
+    }
+  end
+  return out
+end
+
+local function export_entities_and_beacons()
+  local entities, beacons = {}, {}
+  for name, proto in pairs(prototypes.entity) do
+    local crafting_speed = safe(function() return proto.get_crafting_speed() end)
+      or safe(function() return proto.crafting_speed end)
+    local receiver = safe(function() return proto.effect_receiver end)
+    if proto.type == "beacon" then
+      beacons[name] = {
+        name = name,
+        supply_area_distance = safe(function() return proto.get_supply_area_distance() end)
+          or safe(function() return proto.supply_area_distance end),
+        distribution_effectivity = safe(function() return proto.distribution_effectivity end),
+        module_slots = safe(function() return proto.module_inventory_size end),
+        profile = safe(function() return proto.profile end) or {},
+        allowed_effects = export_set(safe(function() return proto.allowed_effects end)),
+      }
+    elseif crafting_speed or receiver then
+      entities[name] = {
+        name = name,
+        type = proto.type,
+        crafting_speed = crafting_speed,
+        collision_box = export_box(safe(function() return proto.collision_box end)),
+        module_slots = safe(function() return proto.module_inventory_size end),
+        allowed_effects = export_set(safe(function() return proto.allowed_effects end)),
+        crafting_categories = export_set(safe(function() return proto.crafting_categories end)),
+        effect_receiver = receiver and {
+          base_effect = export_effects(receiver.base_effect),
+          uses_module_effects = receiver.uses_module_effects,
+          uses_beacon_effects = receiver.uses_beacon_effects,
+          uses_surface_effects = receiver.uses_surface_effects,
+        } or nil,
+      }
+    end
+  end
+  return entities, beacons
+end
+
+local function export_modules()
+  local out = {}
+  for name, item in pairs(prototypes.item) do
+    if item.type == "module" then
+      out[name] = {
+        name = name,
+        category = safe(function() return item.category end),
+        tier = safe(function() return item.tier end),
+        effects = export_effects(safe(function() return item.module_effects end)),
+      }
+    end
+  end
+  return out
+end
+
+-- Возвращает true, если файл записан (на клиенте мультиплеера — false: пишет только хост).
+local function export_prototypes()
+  if not is_host() then
+    return false
+  end
+  local entities, beacons = export_entities_and_beacons()
+  helpers.write_file(PROTOTYPES_FILE, helpers.table_to_json({
+    kind = "prototypes",
+    version = 1,
+    mod_version = VERSION,
+    game_version = safe(function() return helpers.game_version end),
+    mods = script.active_mods,
+    recipes = export_recipes(),
+    entities = entities,
+    modules = export_modules(),
+    beacons = beacons,
+  }), false)
+  return true
+end
+
+commands.add_command("ai-export", "Експортувати прототипи Factorio для ШІ-асистента", function(command)
+  if export_prototypes() then
+    notify(command.player_index, "Прототипи записано в script-output/" .. PROTOTYPES_FILE)
+  else
+    notify(command.player_index, "Експорт виконує лише хост.")
+  end
+end)
+
 local function setup()
   storage.seq = storage.seq or 0
   storage.seen = storage.seen or {}
+  export_prototypes()
   log("factorio_ai_assistant " .. VERSION .. " запущено")
 end
 

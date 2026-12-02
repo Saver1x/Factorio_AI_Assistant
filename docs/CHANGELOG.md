@@ -18,5 +18,10 @@
 - Python-мост `backend/bridge/`: `events.py` (модели событий), `reader.py` (`JournalReader` — инкрементальное чтение, неполная строка ждёт `\n`, битые строки пропускаются и считаются, перезапуск при усечении файла, `default_script_output()`).
 - Тесты: `tests/test_bridge.py` (мост), `tests/test_mod.py` (контракт мода: `info.json`, обязательные хуки, запрет `io.open`/сокетов); `pytest.ini`.
 
+- Мод v0.2.0: экспорт прототипов Factorio 2.0 в `script-output/factorio_ai/prototypes.json` (recipes с `allow_productivity`; entities с `crafting_speed`, `collision_box`, `effect_receiver.base_effect`; modules; beacons с `supply_area_distance`, `distribution_effectivity`, `profile`) по `on_init`, `on_configuration_changed` и команде `/ai-export`; только на хосте.
+- `backend/bridge/rcon.py`: RCON-клиент (Source RCON) — `RconClient.reply/execute/ping/export_prototypes/remote_call`, `RconError`, `RconAuthError`, экранирование строк Lua.
+- `backend/factorio_data/` (`models.py`, `loader.py`): Pydantic-модели `PrototypeData` и `load_prototypes()`; пустые Lua-таблицы (`[]`) читаются как `{}`; `PrototypesError`.
+- Тесты `tests/test_rcon.py` (мок сокета-сервера), `tests/test_factorio_data.py`, фикстура `tests/fixtures/prototypes_factorio_2_0.json` (синтетическая).
+
 ### Notes
-- Мод проверен без игры: компиляция `control.lua` и мок-харнесс Factorio API (вне репозитория). Живой запуск в Factorio 2.0 ещё не выполнен.
+- Мод проверен без игры: компиляция `control.lua` и мок-харнесс Factorio API (вне репозитория). Живой запуск в Factorio 2.0 ещё не выполнен; RCON-клиент проверен только на моке сокета.

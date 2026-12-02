@@ -10,9 +10,9 @@
 ## Фаза 1: Factorio 2.0 Mod & Мост (Bridge)
 - [x] Каркас мода `mod/factorio_ai_assistant` (`info.json`, `control.lua`) под Factorio 2.0 / Space Age
 - [x] Перехват команды `/ai` в чате игры + вывод ответов без создания фейкового игрока (код готов; живой тест — см. PROGRESS)
-- [ ] Экспорт прототипов Factorio 2.0 (`recipes`, `entities`, `modules`, `beacons`, `allow_productivity`, `base_effects`)
+- [x] Экспорт прототипов Factorio 2.0 (`recipes`, `entities`, `modules`, `beacons`, `allow_productivity`, `base_effects`) — код и загрузчик `backend/factorio_data/` готовы; имена полей сверить с живым дампом
 - [~] Инкрементальный экспорт карты (здания, конвейеры, манипуляторы, электросети, алерты) в `script-output/factorio_ai/` — сущности, рецепты, статус, сети, манипуляторы готовы; алерты и конвейеры — нет
-- [~] RCON-мост для входящих команд (ответы в чат + `remote.call` для действий на карте) — `reply`/`execute` готовы; действия на карте (призраки, снос) — Фаза 4
+- [x] RCON-мост для входящих команд (ответы в чат + `remote.call`): Python-клиент `backend/bridge/rcon.py` + `reply`/`execute` в моде (на живом сервере не проверен); действия на карте (призраки, снос) — Фаза 4
 - [ ] Тест режима Multiplayer (проверка работы только на хосте) — код готов, в игре не проверен
 - [x] Python-мост `backend/bridge/` (чтение JSON-событий из `script-output/factorio_ai/`) и `tests/test_bridge.py`
 

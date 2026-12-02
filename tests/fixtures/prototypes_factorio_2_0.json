@@ -1,0 +1,114 @@
+{
+  "kind": "prototypes",
+  "version": 1,
+  "mod_version": "0.2.0",
+  "game_version": "2.0.55",
+  "mods": {"base": "2.0.55", "space-age": "2.0.55", "quality": "2.0.55"},
+  "recipes": {
+    "electronic-circuit": {
+      "name": "electronic-circuit",
+      "category": "electronics",
+      "energy": 0.5,
+      "allow_productivity": true,
+      "maximum_productivity": 3.0,
+      "ingredients": [
+        {"type": "item", "name": "iron-plate", "amount": 1},
+        {"type": "item", "name": "copper-cable", "amount": 3}
+      ],
+      "products": [{"type": "item", "name": "electronic-circuit", "amount": 1}]
+    },
+    "uranium-processing": {
+      "name": "uranium-processing",
+      "category": "centrifuging",
+      "energy": 12,
+      "allow_productivity": true,
+      "ingredients": [{"type": "item", "name": "uranium-ore", "amount": 10}],
+      "products": [
+        {"type": "item", "name": "uranium-235", "amount": 1, "probability": 0.007},
+        {"type": "item", "name": "uranium-238", "amount": 1, "probability": 0.993}
+      ]
+    },
+    "rocket-part": {
+      "name": "rocket-part",
+      "category": "rocket-building",
+      "energy": 3,
+      "allow_productivity": false,
+      "ingredients": [],
+      "products": []
+    }
+  },
+  "entities": {
+    "assembling-machine-3": {
+      "name": "assembling-machine-3",
+      "type": "assembling-machine",
+      "crafting_speed": 1.25,
+      "collision_box": {
+        "left_top": {"x": -1.2, "y": -1.2},
+        "right_bottom": {"x": 1.2, "y": 1.2}
+      },
+      "module_slots": 4,
+      "allowed_effects": ["consumption", "pollution", "productivity", "quality", "speed"],
+      "crafting_categories": ["basic-crafting", "crafting", "electronics", "advanced-crafting"],
+      "effect_receiver": {
+        "base_effect": [],
+        "uses_module_effects": true,
+        "uses_beacon_effects": true,
+        "uses_surface_effects": true
+      }
+    },
+    "biochamber": {
+      "name": "biochamber",
+      "type": "assembling-machine",
+      "crafting_speed": 2,
+      "collision_box": {
+        "left_top": {"x": -1.2, "y": -1.2},
+        "right_bottom": {"x": 1.2, "y": 1.2}
+      },
+      "module_slots": 4,
+      "allowed_effects": ["consumption", "speed", "productivity", "pollution", "quality"],
+      "crafting_categories": ["organic"],
+      "effect_receiver": {
+        "base_effect": {"productivity": 0.5},
+        "uses_module_effects": true,
+        "uses_beacon_effects": true,
+        "uses_surface_effects": true
+      }
+    },
+    "lab": {
+      "name": "lab",
+      "type": "lab",
+      "collision_box": {
+        "left_top": {"x": -1.2, "y": -1.2},
+        "right_bottom": {"x": 1.2, "y": 1.2}
+      },
+      "module_slots": 2,
+      "allowed_effects": [],
+      "crafting_categories": [],
+      "effect_receiver": {"base_effect": [], "uses_module_effects": true, "uses_beacon_effects": true, "uses_surface_effects": true}
+    }
+  },
+  "modules": {
+    "speed-module-3": {
+      "name": "speed-module-3",
+      "category": "speed",
+      "tier": 3,
+      "effects": {"speed": 0.5, "consumption": 0.7, "productivity": 0, "pollution": 0, "quality": -0.25}
+    },
+    "productivity-module-3": {
+      "name": "productivity-module-3",
+      "category": "productivity",
+      "tier": 3,
+      "effects": {"speed": -0.15, "consumption": 0.8, "productivity": 0.1, "pollution": 0.1, "quality": 0}
+    }
+  },
+  "beacons": {
+    "beacon": {
+      "name": "beacon",
+      "supply_area_distance": 3,
+      "distribution_effectivity": 1.5,
+      "module_slots": 2,
+      "profile": [1, 0.7071, 0.5774, 0.5],
+      "allowed_effects": ["consumption", "speed", "pollution", "quality"]
+    }
+  }
+}

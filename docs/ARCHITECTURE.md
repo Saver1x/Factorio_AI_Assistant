@@ -100,10 +100,24 @@ flowchart LR
 
 Для каждого игрока в снапшоте хранится своё состояние: дельта считается относительно его прошлого скана.
 
+`prototypes.json` — один JSON-объект, перезаписывается целиком (`on_init`, `on_configuration_changed`, `/ai-export`, только хост):
+`kind="prototypes"`, `version` (=1), `mod_version`, `game_version`, `mods{имя: версия}`, и словари по имени:
+`recipes` (`category`, `energy`, `allow_productivity`, `maximum_productivity`, `ingredients[]`, `products[]`),
+`entities` (`type`, `crafting_speed`, `collision_box{left_top,right_bottom}`, `module_slots`, `allowed_effects[]`, `crafting_categories[]`, `effect_receiver{base_effect, uses_*}`),
+`modules` (`category`, `tier`, `effects{speed,consumption,productivity,pollution,quality}`),
+`beacons` (`supply_area_distance`, `distribution_effectivity`, `module_slots`, `profile[]`, `allowed_effects[]`).
+Пустые Lua-таблицы сериализуются как `[]`; загрузчик `backend/factorio_data/` читает их как `{}`/пустой список.
+
 ### 3.2. Приложение → игра (RCON)
-- `remote.call("factorio_ai", "reply", "текст")` — текст в чат с префиксом `[AI]`.
-- `remote.call("factorio_ai", "execute", '{"action":"say","text":"..."}')` → `"ok"`; `{"action":"ping"}` → `"pong"`; иначе `"error: ..."`.
+Клиент: `backend/bridge/rcon.py` (Source RCON: `size|id|type|body|\0\0`, тип 3 — авторизация, 2 — команда, 0 — ответ; неверный пароль → ответ с `id = -1`). Игра запускается с `--rcon-port` и `--rcon-password`.
+Вызовы идут как `/silent-command rcon.print(remote.call("factorio_ai", ...))`, чтобы результат вернулся клиенту:
+- `remote.call("factorio_ai", "reply", "текст")` — текст в чат с префиксом `[AI]` (`RconClient.reply`).
+- `remote.call("factorio_ai", "execute", '{"action":"say","text":"..."}')` → `"ok"`; `{"action":"ping"}` → `"pong"`; иначе `"error: ..."` (`RconClient.execute` / `ping`).
 - `remote.call("factorio_ai", "version")` → версия мода.
+- `/ai-export` — повторный экспорт прототипов (`RconClient.export_prototypes`).
+Ограничения: тело запроса ≤ 4086 байт (длинные ответы ИИ режет вызывающий код); многопакетные ответы не склеиваются.
+
+Данные прототипов в Python: `backend/factorio_data/` (`load_prototypes()` → `PrototypeData`).
 
 ### 3.3. Правила чтения (`backend/bridge/reader.py`)
 - Смещение запоминается по каждому файлу; неполная последняя строка не читается до `\n`.

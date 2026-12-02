@@ -25,6 +25,15 @@ def test_control_lua_has_required_hooks():
         "game.is_multiplayer()",  # мультиплеер
         "is_host()",  # экспорт только на хосте
         "snapshot_delta",  # дельта-снапшоты
+        'commands.add_command("ai-export"',  # ручной экспорт прототипов
+        "prototypes.json",  # файл прототипов
+        "script.on_configuration_changed(setup)",  # экспорт при смене модов
+        "prototypes.recipe",
+        "allow_productivity",
+        "effect_receiver",
+        "supply_area_distance",
+        "distribution_effectivity",
+        "profile",
     ]
     for needle in required:
         assert needle in lua, f"в control.lua нет: {needle}"
