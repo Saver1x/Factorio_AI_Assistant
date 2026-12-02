@@ -17,6 +17,7 @@ from typing import Iterable
 from backend.bridge.events import SnapshotDelta
 from backend.world.models import (
     NetworkSummary,
+    PlayerPosition,
     PowerNetwork,
     WorldAlert,
     WorldEntity,
@@ -35,6 +36,7 @@ class WorldModel:
         self.entities: dict[str, WorldEntity] = {}
         self.networks: dict[int, PowerNetwork] = {}
         self.alerts: dict[str, list[WorldAlert]] = {}  # по игрокам: у каждого свой список алертов
+        self.players: dict[str, PlayerPosition] = {}
         self.tick = 0
         self.deltas_applied = 0
         self._units: dict[int, str] = {}
@@ -55,6 +57,12 @@ class WorldModel:
     def apply_delta(self, delta: SnapshotDelta) -> None:
         self.tick = max(self.tick, delta.tick)
         self.deltas_applied += 1
+        if delta.player:
+            known = self.players.get(delta.player)
+            if known is None or delta.tick >= known.tick:
+                self.players[delta.player] = PlayerPosition(
+                    name=delta.player, surface=delta.surface, x=delta.center.x, y=delta.center.y, tick=delta.tick
+                )
 
         for state in delta.upserts:
             self._upsert(WorldEntity(**state.model_dump(), tick=delta.tick, player=delta.player))

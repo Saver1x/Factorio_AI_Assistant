@@ -1,0 +1,3 @@
+-r requirements.txt
+# Lua-рантайм для tests/test_mod_lua.py (мок Factorio API); без него эти тесты пропускаются
+lupa

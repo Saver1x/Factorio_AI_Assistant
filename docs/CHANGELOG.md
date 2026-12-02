@@ -41,3 +41,10 @@
 
 ### Notes
 - Мод проверен без игры: компиляция `control.lua` и мок-харнесс Factorio API (вне репозитория). Живой запуск в Factorio 2.0 ещё не выполнен; RCON-клиент проверен только на моке сокета.
+- Фаза 4 (задача №5): автопостройщик, проактивный мониторинг, `AssistantService`.
+  - Мод v0.4.0: действия `remote.call("factorio_ai","execute",json)` — `place_ghost`, `set_recipe` (по `unit_number`), `deconstruct` (сущность/область, `order_deconstruction`), `place_blueprint` (через временный инвентарь и `build_blueprint`, без фейкового игрока; blueprint грузится кусками `session/part/parts`). Только хост, только сила `player`, JSON-ответы; прежние `ping`/`say` не изменены.
+  - `backend/agent/builder.py`: Pydantic-план `BuildPlan`, кодировщик blueprint-строк (`'0' + base64(zlib(json))`), `Builder` (отправка через `RconClient.execute`, при недоступном RCON — blueprint-строка для ручного импорта), инструменты `place_ghost`/`set_recipe` в `ToolRegistry` с лимитом действий на запрос. `deconstruct` и `place_blueprint` ИИ не доступны.
+  - `backend/agent/proactive.py`: `ProactiveMonitor` — кулдауны по `(code, объект/сеть)` в игровых тиках, группировка, пауза между сообщениями.
+  - `backend/agent/service.py`: `AssistantService` — журналы → `WorldModel` → `/ai` через `AIRouter.chat_with_tools` → ответ кусками под лимит чата → проактивные подсказки; очередь ответов при сбое RCON; старые запросы при старте не отвечаются.
+  - `WorldModel.players` (позиция игрока), `RconClient.remote_call_command/command_fits`.
+  - Тесты: `test_builder.py`, `test_agent.py`, `test_mod_lua.py` (Lua-мок на `lupa`, `requirements-dev.txt`).

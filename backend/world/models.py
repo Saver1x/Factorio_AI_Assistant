@@ -18,6 +18,16 @@ class WorldEntity(EntityState):
         return None if self.status is None else str(self.status)
 
 
+class PlayerPosition(BaseModel):
+    """Где игрок был в момент последнего снапшота (центр скана)."""
+
+    name: str
+    surface: int | None = None
+    x: float
+    y: float
+    tick: int = 0
+
+
 class WorldAlert(AlertState):
     player: str = ""
 

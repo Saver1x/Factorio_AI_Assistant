@@ -161,7 +161,8 @@ def test_find_entities_near_sorted_with_distance_and_filters(registry):
     assert [e["key"] for e in result["entities"]] == ["u1", "u4", "u2"]
     assert [e["distance"] for e in result["entities"]] == [1.0, 2.0, 5.0]
     assert result["entities"][0]["status"] == "no_power" and result["entities"][0]["recipe"] == "electronic-circuit"
-    assert "unit" not in result["entities"][0]  # компактный вывод
+    assert result["entities"][0]["unit"] == 1  # unit_number нужен для set_recipe/deconstruct
+    assert "surface" not in result["entities"][0]  # остальное — компактный вывод
 
     assert [e["key"] for e in run(registry, "find_entities_near", x=0, y=0, radius=100, name="inserter")["entities"]] == ["u3"]
     assert run(registry, "find_entities_near", x=0, y=0, radius=10, limit=2)["returned"] == 2

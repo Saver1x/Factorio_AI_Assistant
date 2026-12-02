@@ -63,6 +63,21 @@ def lua_string(text: str) -> str:
     return "".join(out)
 
 
+def remote_call_command(function: str, *args: Any) -> str:
+    """Текст консольной команды для remote.call("factorio_ai", function, ...) с выводом результата."""
+    lua_args = ", ".join(lua_string(a) if isinstance(a, str) else json.dumps(a) for a in args)
+    call = f"remote.call({lua_string(INTERFACE)}, {lua_string(function)}"
+    if lua_args:
+        call += f", {lua_args}"
+    call += ")"
+    return f"/silent-command rcon.print({call})"
+
+
+def command_fits(command: str) -> bool:
+    """Поместится ли команда в один RCON-пакет."""
+    return len(command.encode("utf-8")) <= MAX_BODY
+
+
 def _default_factory(address: tuple[str, int], timeout: float) -> socket.socket:
     return socket.create_connection(address, timeout=timeout)
 
@@ -180,12 +195,7 @@ class RconClient:
 
     def remote_call(self, function: str, *args: Any) -> str:
         """remote.call("factorio_ai", function, ...). Результат (строка) возвращается через rcon.print."""
-        lua_args = ", ".join(lua_string(a) if isinstance(a, str) else json.dumps(a) for a in args)
-        call = f'remote.call({lua_string(INTERFACE)}, {lua_string(function)}'
-        if lua_args:
-            call += f", {lua_args}"
-        call += ")"
-        return self.command(f"/silent-command rcon.print({call})")
+        return self.command(remote_call_command(function, *args))
 
     def reply(self, text: str) -> None:
         """Ответ ассистента в общий игровой чат с префиксом [AI]."""

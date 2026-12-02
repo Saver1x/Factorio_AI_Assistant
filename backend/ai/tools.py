@@ -174,7 +174,7 @@ def build_world_tools(
         found = world.near(x, y, radius, surface=surface, name=name, type=type)
         entities = []
         for entity in found[:limit]:
-            item = entity.model_dump(include={"key", "name", "type", "x", "y", "direction", "recipe", "status", "network"}, exclude_none=True)
+            item = entity.model_dump(include={"key", "unit", "name", "type", "x", "y", "direction", "recipe", "status", "network"}, exclude_none=True)
             item["distance"] = round(((entity.x - x) ** 2 + (entity.y - y) ** 2) ** 0.5, 2)
             entities.append(item)
         return {"total": len(found), "returned": len(entities), "entities": entities}
